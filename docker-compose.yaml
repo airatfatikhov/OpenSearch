@@ -1,0 +1,211 @@
+version: '3.8'
+
+x-os-base: &os-base
+  image: opensearchproject/opensearch:2.11.1
+  restart: unless-stopped
+  user: "1000:1000"
+  networks:
+    - docker_swarm_elk
+#  healthcheck:
+#    test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health | grep -q 'green\\|yellow'"]
+#    interval: 10s
+#    timeout: 5s
+#    retries: 30
+#    start_period: 30s
+
+services:
+  os-master-1:
+    <<: *os-base
+    container_name: os-master-1
+    environment:
+      - node.name=os-master-1
+      - cluster.name=opensearch-cluster
+      - node.roles=master
+      - network.host=0.0.0.0
+      - discovery.seed_hosts=os-master-2,os-master-3
+      - cluster.initial_master_nodes=os-master-1,os-master-2,os-master-3
+      - bootstrap.memory_lock=false
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - /mnt/os-master-1/data:/usr/share/opensearch/data
+    ports:
+      - "9200:9200"
+      - "9600:9600"
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - "node.hostname == servername"
+
+  os-master-2:
+    <<: *os-base
+    container_name: os-master-2
+    environment:
+      - node.name=os-master-2
+      - cluster.name=opensearch-cluster
+      - node.roles=master
+      - network.host=0.0.0.0
+      - discovery.seed_hosts=os-master-1,os-master-3
+      - cluster.initial_master_nodes=os-master-1,os-master-2,os-master-3
+      - bootstrap.memory_lock=false
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - /mnt/os-master-2/data:/usr/share/opensearch/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - "node.hostname == servername"
+
+  os-master-3:
+    <<: *os-base
+    container_name: os-master-3
+    environment:
+      - node.name=os-master-3
+      - cluster.name=opensearch-cluster
+      - node.roles=master
+      - network.host=0.0.0.0
+      - discovery.seed_hosts=os-master-1,os-master-2
+      - cluster.initial_master_nodes=os-master-1,os-master-2,os-master-3
+      - bootstrap.memory_lock=false
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - /mnt/os-master-3/data:/usr/share/opensearch/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - "node.hostname == servername"
+
+  os-data-1:
+    <<: *os-base
+    container_name: os-data-1
+    environment:
+      - node.name=os-data-1
+      - cluster.name=opensearch-cluster
+      - node.roles=data,ingest
+      - network.host=0.0.0.0
+      - discovery.seed_hosts=os-master-1,os-master-2,os-master-3
+      - bootstrap.memory_lock=false
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+    volumes:
+      - /mnt/os-data-1/data:/usr/share/opensearch/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - "node.hostname == servername"
+    depends_on:
+      os-master-1: { condition: service_healthy }
+      os-master-2: { condition: service_healthy }
+      os-master-3: { condition: service_healthy }
+
+  os-data-2:
+    <<: *os-base
+    container_name: os-data-2
+    environment:
+      - node.name=os-data-2
+      - cluster.name=opensearch-cluster
+      - node.roles=data,ingest
+      - network.host=0.0.0.0
+      - discovery.seed_hosts=os-master-1,os-master-2,os-master-3
+      - bootstrap.memory_lock=false
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+    volumes:
+      - /mnt/os-data-2/data:/usr/share/opensearch/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - "node.hostname == servername"
+    depends_on:
+      os-master-1: { condition: service_healthy }
+      os-master-2: { condition: service_healthy }
+      os-master-3: { condition: service_healthy }
+
+  os-data-3:
+    <<: *os-base
+    container_name: os-data-3
+    environment:
+      - node.name=os-data-3
+      - cluster.name=opensearch-cluster
+      - node.roles=data,ingest
+      - network.host=0.0.0.0
+      - discovery.seed_hosts=os-master-1,os-master-2,os-master-3
+      - bootstrap.memory_lock=false
+      - DISABLE_SECURITY_DASHBOARDS_PLUGIN=true
+      - DISABLE_INSTALL_DEMO_CONFIG=true
+      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+    volumes:
+      - /mnt/os-data-3/data:/usr/share/opensearch/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - "node.hostname == servername"
+    depends_on:
+      os-master-1: { condition: service_healthy }
+      os-master-2: { condition: service_healthy }
+      os-master-3: { condition: service_healthy }
+
+  logstash:
+    image: opensearchproject/logstash-oss-with-opensearch-output-plugin:8.11.1
+    container_name: logstash
+    restart: unless-stopped
+    networks:
+      - docker_swarm_elk
+    environment:
+      - LS_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - ./logstash/pipeline/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ./logstash/certs/ca.crt:/usr/share/logstash/certs/ca.crt:ro
+    ports:
+      - "5044:5044"
+      - "5000:5000"
+      - "9600:9600"
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - "node.hostname == servername"
+    depends_on:
+      os-data-1: { condition: service_healthy }
+      os-data-2: { condition: service_healthy }
+      os-data-3: { condition: service_healthy }
+
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.11.1
+    container_name: opensearch-dashboards
+    restart: unless-stopped
+    networks:
+      - docker_swarm_elk
+    environment:
+      SERVER_HOST: "0.0.0.0"
+      OPENSEARCH_HOSTS: '["http://os-master-1:9200","http://os-master-2:9200","http://os-master-3:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+    ports:
+      - "5601:5601"
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - "node.hostname == servername"
+    depends_on:
+      os-master-1: { condition: service_healthy }
+      os-master-2: { condition: service_healthy }
+      os-master-3: { condition: service_healthy }
+
+networks:
+  docker_swarm_elk:
+    external: true
